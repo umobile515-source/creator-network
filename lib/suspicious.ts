@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { getSettings } from "./settings";
+import { wordCount } from "./matching-core";
 
 /** Finds accounts that show signs of low-effort or rule-breaking behaviour, for moderators to investigate. */
 export async function suspiciousAccounts() {
@@ -23,8 +24,8 @@ export async function suspiciousAccounts() {
     if (r >= 2) why.push(`${r} reports`);
     const fb = u.feedback;
     if (fb.length >= 3) {
-      const avgLen = fb.reduce((a, f) => a + f.good.length + f.improve.length, 0) / fb.length;
-      if (avgLen < s.minChars * 2.5) why.push("very short feedback");
+      const avgWords = fb.reduce((a, f) => a + wordCount(f.good) + wordCount(f.improve), 0) / fb.length;
+      if (avgWords < s.minWords * 2.5) why.push("very short feedback");
       const zero = fb.filter((f) => f.qualityPoints === 0).length;
       if (zero >= 2) why.push(`${zero} reviews repeat earlier text`);
       const rated = fb.filter((f) => f.helpful != null);

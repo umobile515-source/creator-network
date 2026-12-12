@@ -51,11 +51,11 @@ test("points tier boosts priority among equally reviewed videos", () => {
 
 test("quality points", () => {
   const long = "The opening question at 0:12 grabs attention well and the pacing in the middle section keeps energy high while each example builds on the previous one clearly. ";
-  assert.equal(qualityPoints({ good: "ok", improve: "ok", timestamps: "", minChars: 80, duplicate: true }), 0);
+  assert.equal(qualityPoints({ good: "ok", improve: "ok", timestamps: "", minWords: 10, duplicate: true }), 0);
   const good = long + "Your lighting looks warm and natural, colour grading matches the mood, and background music sits nicely under the voice without fighting it. Graphics appear exactly when needed.";
   const improve = "Around the third minute the explanation slows down; trimming repeated sentences would tighten it. The thumbnail text is small on phones, so try three bold words instead. Consider adding chapters in the description, plus a clearer call to watch the follow-up episode rather than a generic outro. Audio peaks slightly when you laugh.";
-  assert.ok(qualityPoints({ good, improve, timestamps: "1:20", minChars: 80, duplicate: false }) >= 4);
-  assert.ok(qualityPoints({ good: "Nice video, good job overall here friend!", improve: "Make it better somehow next time please.", timestamps: "", minChars: 80, duplicate: false }) <= 2);
+  assert.ok(qualityPoints({ good, improve, timestamps: "1:20", minWords: 10, duplicate: false }) >= 4);
+  assert.ok(qualityPoints({ good: "Nice video, good job overall here friend!", improve: "Make it better somehow next time please.", timestamps: "", minWords: 10, duplicate: false }) <= 2);
   assert.equal(helpfulPoints(5), 3);
   assert.equal(helpfulPoints(1), -1);
   assert.equal(pointsTier(1000), 4);
@@ -77,4 +77,10 @@ test("give-to-get: owners with credits go first, others only as backup", () => {
   assert.deepEqual(strict.map((x) => [x.id, x.usesCredit]), [["credit", true]]);
   const fill = pickVideos(c, reviewer, 2, true);
   assert.deepEqual(fill.map((x) => [x.id, x.usesCredit]), [["credit", true], ["nocredit", false]]);
+});
+
+test("word count", async () => {
+  const { wordCount } = await import("../lib/matching-core");
+  assert.equal(wordCount("The hook is great, isn't it?"), 6);
+  assert.equal(wordCount("आपका वीडियो बहुत अच्छा है"), 5);
 });

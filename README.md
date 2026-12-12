@@ -170,7 +170,7 @@ Vercel runs `/api/cron/expire` once a day (set in `vercel.json`) to return overd
 
 **Give to get.** Every review a creator writes (if it passes the quality check) earns **1 review credit**. Each time one of their own videos is sent to a reviewer, it uses 1 credit; if that reviewer skips or runs out of time, the credit comes back. New members start with 0 credits, so their first job after logging in is reviewing other creators' videos. Videos of members who have credits always go out first. So that reviewers never sit idle, the system hands out other videos only when no member with credits has one waiting; you can turn this off in Admin console → Settings for strict give-to-get. You can also give or take credits in Admin console → Creators → More.
 
-When a creator opens the Review queue (or presses **Get new assignments**), the system:
+The Review queue fills itself: whenever a creator opens it, or finishes or skips a review, it tops up to the active limit and the next video opens on its own. To choose videos, the system:
 
 1. never gives them their own videos or a video they were given before
 2. only offers videos that still need reviews (each plan sets how many reviews a video gets)
@@ -187,6 +187,7 @@ Each assignment has a deadline (72 hours by default). Late or skipped ones go ba
 - The video plays **inside the app** with YouTube's official player. The feedback form unlocks after 1 minute of playing, so reviewers have really seen the video.
 - Feedback is written **in the app**: scores for hook, value, audio, editing and packaging, plus "what works", "what to improve" and timestamps. Nobody is ever asked to comment, like or subscribe on YouTube.
 - Points for each review:
+  - Each feedback box needs at least **10 words** (admin can change this in Settings)
   - **0 to 5 points** from an automatic quality check (detailed, specific, has timestamps, not copied from earlier reviews)
   - **−1 to +3 points** when the video owner rates the review from 1 to 5 stars
   - Moderators who hide a review also take its points back
