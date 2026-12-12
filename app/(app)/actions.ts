@@ -5,9 +5,9 @@ import { actionUser, checkPassword, hashPassword, passwordProblem } from "@/lib/
 import { parseVideoUrl, policyProblem } from "@/lib/validate";
 import { getVideoMeta, getMyChannel } from "@/lib/youtube";
 import { refreshAccess, GOOGLE_YT } from "@/lib/google";
-import { getCategories, getSettings, planOf, FEEDBACK_TYPES, REPORT_REASONS, COLLAB_KINDS, COUNTRIES } from "@/lib/settings";
+import { getCategories, getSettings, planOf, MIN_TEXT, FEEDBACK_TYPES, REPORT_REASONS, COLLAB_KINDS, COUNTRIES } from "@/lib/settings";
 import { pullAssignments, releaseAssignments } from "@/lib/matching";
-import { qualityPoints, helpfulPoints, wordCount, MIN_WATCH_SECONDS } from "@/lib/matching-core";
+import { qualityPoints, helpfulPoints, MIN_WATCH_SECONDS } from "@/lib/matching-core";
 import { notify, notifyMany, audit } from "@/lib/notify";
 import { readChannelForm } from "@/lib/profile";
 import { env, features } from "@/lib/env";
@@ -103,8 +103,8 @@ export async function feedbackAction(fd: FormData) {
     const good = str(fd, "good", 3000);
     const improve = str(fd, "improve", 3000);
     const timestamps = str(fd, "timestamps", 1000);
-    need(wordCount(good) >= s.minWords, `Write at least ${s.minWords} words about what works.`);
-    need(wordCount(improve) >= s.minWords, `Write at least ${s.minWords} words about what to improve.`);
+    need(good.length >= s.minChars, `Write at least ${s.minChars} characters about what works.`);
+    need(improve.length >= s.minChars, `Write at least ${s.minChars} characters about what to improve.`);
     need(good.toLowerCase() !== improve.toLowerCase(), "Write different text in each box.");
     clean(good, improve, timestamps);
     need(fd.get("honest") === "on", "Please confirm the feedback is your own honest opinion.");
@@ -117,7 +117,7 @@ export async function feedbackAction(fd: FormData) {
     const recent = await db.feedback.findMany({ where: { reviewerId: u.id }, select: { good: true, improve: true }, orderBy: { createdAt: "desc" }, take: 20 });
     const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
     const duplicate = recent.some((f) => norm(f.good) === norm(good) || norm(f.improve) === norm(improve));
-    const qp = qualityPoints({ good, improve, timestamps, minWords: s.minWords, duplicate });
+    const qp = qualityPoints({ good, improve, timestamps, duplicate });
     await db.$transaction([
       db.feedback.create({ data: { assignmentId: a.id, videoId: a.videoId, reviewerId: u.id, good, improve, timestamps, hook: r.hook, value: r.value, audio: r.audio, visual: r.visual, packaging: r.packaging, qualityPoints: qp, watchedSecs, creditEarned: qp > 0 } }),
       db.assignment.update({ where: { id: a.id }, data: { status: "DONE", doneAt: new Date() } }),
@@ -157,7 +157,7 @@ export async function inviteAction(fd: FormData) {
     const kind = str(fd, "kind", 60);
     need(COLLAB_KINDS.includes(kind), "Choose the kind of collaboration.");
     const message = str(fd, "message", 1000);
-    need(message.length >= 20, "Write a short message (at least 20 characters) about your idea.");
+    need(message.length >= MIN_TEXT, `Write a short message (at least ${MIN_TEXT} characters) about your idea.`);
     clean(message);
     const open = await db.invite.count({ where: { fromId: u.id, toId: to.id, status: "PENDING" } });
     need(!open, "You already have a pending invitation with this creator.");
@@ -191,7 +191,7 @@ export async function campaignAction(fd: FormData) {
     const description = str(fd, "description", 2000);
     const category = str(fd, "category", 60);
     need(title.length >= 4, "Enter a campaign title.");
-    need(description.length >= 30, "Describe the campaign in at least 30 characters.");
+    need(description.length >= MIN_TEXT, `Describe the campaign in at least ${MIN_TEXT} characters.`);
     need(cats.includes(category), "Choose a category.");
     clean(title, description);
     const slots = Math.max(0, Math.min(500, int(fd, "slots") || 0));

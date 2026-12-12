@@ -14,7 +14,6 @@ export default function ReportButton({ type, target, back }: { type: "USER" | "V
         <label>Details (optional)<textarea name="details" maxLength={1500} /></label>
         <Submit className="warn">Send report</Submit>
       </form>
-      <p className="small muted">Press Escape or click the Report button again to close.</p>
     </Pop>
   );
 }

@@ -23,7 +23,7 @@ export default function ChannelFields({ categories, p }: { categories: string[];
       </label>
       <label style={{ gridColumn: "1/-1" }}>
         Channel description
-        <textarea name="description" required minLength={20} maxLength={1500} defaultValue={p?.description} placeholder="What is your channel about, and who is it for?" />
+        <textarea name="description" required minLength={10} maxLength={1500} defaultValue={p?.description} placeholder="What is your channel about, and who is it for?" />
       </label>
     </div>
   );

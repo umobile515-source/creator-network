@@ -185,10 +185,10 @@ export async function settingsAction(fd: FormData) {
   await run(fd, "/admin?tab=settings", async () => {
     const a = await admin();
     const s = await getSettings();
-    const maxActive = int(fd, "maxActive"), dueHours = int(fd, "dueHours"), minWords = int(fd, "minWords");
+    const maxActive = int(fd, "maxActive"), dueHours = int(fd, "dueHours"), minChars = int(fd, "minChars");
     need(maxActive >= 1 && maxActive <= 20, "Active assignments must be between 1 and 20.");
     need(dueHours >= 12 && dueHours <= 720, "Hours to finish must be between 12 and 720.");
-    need(minWords >= 1 && minWords <= 200, "Minimum words must be between 1 and 200.");
+    need(minChars >= 1 && minChars <= 1000, "Minimum characters must be between 1 and 1000.");
     const languages = str(fd, "languages", 2000).split(",").map((x) => x.trim()).filter(Boolean);
     need(languages.length >= 1, "Add at least one language.");
     const plans: Plan[] = s.plans.map((p) => {
@@ -201,7 +201,7 @@ export async function settingsAction(fd: FormData) {
     await saveSettings({
       requireApproval: fd.get("requireApproval") === "on",
       fillWhenEmpty: fd.get("fillWhenEmpty") === "on",
-      maxActive, dueHours, minWords, languages, plans,
+      maxActive, dueHours, minChars, languages, plans,
       payment: { provider: str(fd, "provider", 100), currency: str(fd, "currency", 10).toUpperCase() || "USD", instructions: str(fd, "instructions", 2000), checkoutUrl: /^https:\/\//.test(str(fd, "checkoutUrl", 300)) ? str(fd, "checkoutUrl", 300) : "" },
     });
     await audit(a.id, "settings");
