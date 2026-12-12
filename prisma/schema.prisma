@@ -1,0 +1,362 @@
+// Creator Network database schema (PostgreSQL)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  MODERATOR
+  CREATOR
+}
+
+enum AccountStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+  BANNED
+}
+
+enum TokenType {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+enum AssignmentStatus {
+  PENDING
+  DONE
+  SKIPPED
+  EXPIRED
+  CANCELLED
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum TargetType {
+  USER
+  VIDEO
+  FEEDBACK
+  CAMPAIGN
+}
+
+model User {
+  id               String        @id @default(cuid())
+  creatorId        String        @unique // public Creator ID, e.g. CN-000123
+  email            String        @unique
+  emailVerified    DateTime?
+  passwordHash     String?
+  name             String
+  country          String        @default("")
+  language         String        @default("English")
+  role             Role          @default(CREATOR)
+  status           AccountStatus @default(PENDING)
+  statusReason     String?
+  flagged          Boolean       @default(false) // marked suspicious by a moderator
+  flagNote         String?
+  onboarded        Boolean       @default(false)
+  points           Int           @default(0) // earned for useful feedback; boosts queue priority and Discover
+  plan             String        @default("free")
+  planSince        DateTime?
+  planRequest      String?       // plan id the creator asked for (manual payments)
+  stripeCustomerId String?       @unique
+  stripeSubId      String?
+  notifSeenAt      DateTime      @default(now())
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  profile       Profile?
+  sessions      Session[]
+  tokens        Token[]
+  oauth         OAuthAccount[]
+  videos        Video[]
+  assignments   Assignment[]
+  feedback      Feedback[]
+  invitesSent   Invite[]         @relation("InviteFrom")
+  invitesGot    Invite[]         @relation("InviteTo")
+  campaigns     Campaign[]
+  memberships   CampaignMember[]
+  reports       Report[]         @relation("Reporter")
+  resolved      Report[]         @relation("Resolver")
+  escalations   Escalation[]
+  stats         StatSnapshot[]
+  notifications Notification[]
+  announcements Announcement[]
+  audit         AuditLog[]
+}
+
+model Profile {
+  userId         String    @id
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channelUrl     String
+  channelHandle  String
+  channelYtId    String?   // UC... id once resolved or verified through Google
+  channelVerified Boolean  @default(false)
+  channelName    String
+  category       String
+  description    String    @default("")
+  channelCreated DateTime?
+  contact        String    @default("") // optional public contact shown to accepted collaborators
+  openCollab     Boolean   @default(true)
+  collabNote     String    @default("")
+  prefCategories String[]  @default([])
+  prefLanguages  String[]  @default([])
+  updatedAt      DateTime  @updatedAt
+
+  @@index([channelUrl])
+}
+
+model Session {
+  id        String   @id // sha256 of the cookie token
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+
+  @@index([userId])
+}
+
+model Token {
+  id        String    @id // sha256 of the emailed token
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      TokenType
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, type])
+}
+
+model OAuthAccount {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     String    // "google"
+  providerId   String    // Google "sub"
+  scope        String    @default("")
+  refreshToken String?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@unique([provider, providerId])
+  @@index([userId])
+}
+
+model Video {
+  id           String    @id @default(cuid())
+  ownerId      String
+  owner        User      @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  youtubeId    String
+  url          String
+  isShort      Boolean   @default(false)
+  title        String
+  category     String
+  description  String    @default("")
+  audience     String    @default("")
+  feedbackType String
+  language     String
+  thumbnail    String?
+  ytChannel    String?   // channel title reported by YouTube
+  publishedAt  DateTime?
+  removed      Boolean   @default(false)
+  hidden       Boolean   @default(false)
+  hiddenReason String?
+  createdAt    DateTime  @default(now())
+
+  assignments Assignment[]
+  feedback    Feedback[]
+
+  @@unique([ownerId, youtubeId])
+  @@index([removed, hidden])
+}
+
+model Assignment {
+  id         String           @id @default(cuid())
+  reviewerId String
+  reviewer   User             @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+  videoId    String
+  video      Video            @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  status     AssignmentStatus @default(PENDING)
+  dueAt      DateTime
+  doneAt     DateTime?
+  createdAt  DateTime         @default(now())
+  feedback   Feedback?
+
+  @@unique([reviewerId, videoId]) // a creator never reviews the same video twice
+  @@index([status, dueAt])
+  @@index([videoId, status])
+}
+
+model Feedback {
+  id           String     @id @default(cuid())
+  assignmentId String     @unique
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  videoId      String
+  video        Video      @relation(fields: [videoId], references: [id], onDelete: Cascade)
+  reviewerId   String
+  reviewer     User       @relation(fields: [reviewerId], references: [id], onDelete: Cascade)
+  good         String
+  improve      String
+  timestamps   String     @default("")
+  hook         Int
+  value        Int
+  audio        Int
+  visual       Int
+  packaging    Int
+  helpful      Int?       // 1-5 rating given by the video owner
+  qualityPoints Int       @default(0) // points from the automatic quality check
+  helpfulPoints Int       @default(0) // points from the owner's helpfulness rating
+  watchedSecs  Int        @default(0) // seconds the embedded player was playing before submitting
+  hidden       Boolean    @default(false)
+  hiddenReason String?
+  createdAt    DateTime   @default(now())
+
+  @@index([videoId])
+  @@index([reviewerId])
+}
+
+model Invite {
+  id          String       @id @default(cuid())
+  fromId      String
+  from        User         @relation("InviteFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId        String
+  to          User         @relation("InviteTo", fields: [toId], references: [id], onDelete: Cascade)
+  kind        String
+  message     String
+  status      InviteStatus @default(PENDING)
+  createdAt   DateTime     @default(now())
+  respondedAt DateTime?
+
+  @@index([toId])
+  @@index([fromId])
+}
+
+model Campaign {
+  id          String           @id @default(cuid())
+  ownerId     String
+  owner       User             @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  title       String
+  description String
+  category    String
+  slots       Int              @default(0) // 0 = unlimited
+  deadline    DateTime?
+  closed      Boolean          @default(false)
+  hidden      Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  members     CampaignMember[]
+}
+
+model CampaignMember {
+  campaignId String
+  campaign   Campaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt   DateTime @default(now())
+
+  @@id([campaignId, userId])
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  reporter     User         @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  targetType   TargetType
+  targetId     String
+  targetUserId String?      // owner of the reported thing, for quick lookups
+  reason       String
+  details      String       @default("")
+  status       ReportStatus @default(OPEN)
+  resolvedById String?
+  resolvedBy   User?        @relation("Resolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+  resolution   String?
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+
+  @@index([status])
+  @@index([targetUserId])
+}
+
+model Escalation {
+  id           String   @id @default(cuid())
+  moderatorId  String
+  moderator    User     @relation(fields: [moderatorId], references: [id], onDelete: Cascade)
+  subject      String
+  details      String
+  targetUserId String?
+  closed       Boolean  @default(false)
+  createdAt    DateTime @default(now())
+}
+
+model StatSnapshot {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  date        DateTime @db.Date
+  subscribers Int
+  views       BigInt
+  videos      Int?
+  source      String   @default("manual") // manual | youtube
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, date])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  link      String    @default("/dashboard")
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Announcement {
+  id        String   @id @default(cuid())
+  title     String
+  body      String
+  authorId  String?
+  author    User?    @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+}
+
+model Category {
+  id    String @id @default(cuid())
+  name  String @unique
+  sort  Int    @default(0)
+}
+
+model Setting {
+  key   String @id
+  value Json
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  target    String?
+  details   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
