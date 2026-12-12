@@ -44,6 +44,9 @@ You need two free accounts: **Neon** (for the database) and **Vercel** (to run t
    | `DATABASE_URL` | the link you copied from Neon |
    | `ADMIN_EMAIL` | your own email address. This account becomes the Super Admin |
    | `APP_URL` | leave this for now; you will add it in step 3 |
+   | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | a random key (see below). Without it, anyone who has a page open while you publish an update sees "Something went wrong" when they press a button, until they reload the page |
+
+   The key must be 32 random bytes written in base64 (44 characters ending in `=`). Make one by running `openssl rand -base64 32` in a terminal, or ask Claude to make one for you. Keep it secret and never change it afterwards.
 
 5. Press **Deploy** and wait a few minutes. The database tables are created automatically.
 
