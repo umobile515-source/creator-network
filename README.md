@@ -157,6 +157,7 @@ Vercel runs `/api/cron/expire` once a day (set in `vercel.json`) to return overd
 
 ## Part 3: Running the platform
 
+- **Discover:** "Channels for you" recommends channels in each member's niche (their category, the categories they like and review, and their languages) with a plain "Visit channel" button. "Collab matches" suggests creators open to collaboration with a similar niche, language and channel size, and lets members send a collab or shoutout proposal. Nothing about subscribing or viewing is tracked or rewarded.
 - **Approve new creators:** Admin console → Creators. Filter by **Pending**, then press **Approve** or **Reject**, or use **Approve all pending with confirmed email**. You can turn approval off in Settings.
 - **Make someone a moderator:** Admin console → Creators → **More** → Role: **Moderator**.
 - **Suspend or ban:** Admin console → Creators → **More**. Banned users are logged out at once.

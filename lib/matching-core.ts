@@ -102,3 +102,43 @@ export const helpfulPoints = (stars: number) => ({ 1: -1, 2: 0, 3: 1, 4: 2, 5: 3
 export const pointsTier = (points: number) => Math.max(0, Math.min(4, Math.floor(points / 25)));
 
 export const MIN_WATCH_SECONDS = 60;
+
+/* ---------------- Niche matching (Discover) ---------------- */
+
+export type NicheMe = { category: string; language: string; prefCategories: string[]; prefLanguages: string[]; reviewed: Record<string, number> };
+export type NicheOther = { category: string; language: string; prefLanguages: string[]; points: number };
+
+/** How well another channel fits a member's niche: their categories, the categories they review most, and shared languages. */
+export function nicheScore(me: NicheMe, o: NicheOther): number {
+  let s = 0;
+  if (o.category === me.category) s += 4;
+  if (me.prefCategories.includes(o.category)) s += 3;
+  s += Math.min(3, me.reviewed[o.category] || 0);
+  const langs = new Set([me.language, ...me.prefLanguages]);
+  if (langs.has(o.language) || o.prefLanguages.some((l) => langs.has(l))) s += 3;
+  s += pointsTier(o.points);
+  return s;
+}
+
+/** Plain-language reasons shown on a recommendation card. */
+export function matchReasons(me: NicheMe & { subscribers?: number | null }, o: NicheOther & { subscribers?: number | null }): string[] {
+  const r: string[] = [];
+  if (o.category === me.category) r.push(`Same niche: ${o.category}`);
+  else if (me.prefCategories.includes(o.category) || (me.reviewed[o.category] || 0) > 0) r.push(`A niche you like: ${o.category}`);
+  const langs = new Set([me.language, ...me.prefLanguages]);
+  if (langs.has(o.language)) r.push(`Speaks ${o.language}`);
+  if (me.subscribers && o.subscribers) {
+    const ratio = Math.max(me.subscribers, o.subscribers) / Math.max(1, Math.min(me.subscribers, o.subscribers));
+    if (ratio <= 3) r.push("Similar channel size");
+  }
+  if (pointsTier(o.points) >= 2) r.push("Gives helpful feedback");
+  return r;
+}
+
+export function sizeLabel(subs: number | null | undefined): string {
+  if (subs == null) return "Size not shared";
+  if (subs < 1000) return "Under 1K subscribers";
+  if (subs < 10000) return "1K–10K subscribers";
+  if (subs < 100000) return "10K–100K subscribers";
+  return "100K+ subscribers";
+}
