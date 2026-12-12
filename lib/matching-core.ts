@@ -1,0 +1,94 @@
+// Pure matching rules, kept free of database code so they are easy to test.
+
+export type Candidate = {
+  id: string;
+  ownerId: string;
+  category: string;
+  language: string;
+  received: number; // pending + done reviews so far
+  ownerPoints?: number; // owner's community points; higher tiers get a priority boost
+  target: number; // reviews the owner's plan allows per video
+  createdAt: number;
+};
+export type Reviewer = {
+  id: string;
+  language: string;
+  category: string;
+  prefCategories: string[];
+  prefLanguages: string[];
+  lastOwnerId?: string | null;
+  alreadyAssigned: Set<string>; // video ids this reviewer has ever been given
+};
+
+/**
+ * Rotating review assignment.
+ * Rules: never your own video, never the same video twice, only videos still below their plan's review target,
+ * at most one video per creator per batch, fewest reviews first, then best category/language match,
+ * then the owner's points tier (creators who give useful feedback get reviewed sooner),
+ * avoid the creator you reviewed last, then oldest first.
+ */
+export function pickVideos(cands: Candidate[], r: Reviewer, count: number): Candidate[] {
+  if (count <= 0) return [];
+  const langs = new Set([r.language, ...r.prefLanguages].filter(Boolean));
+  const cats = new Set([r.category, ...r.prefCategories].filter(Boolean));
+  const score = (c: Candidate) => (langs.has(c.language) ? 10 : 0) + pointsTier(c.ownerPoints || 0) * 2 + (cats.has(c.category) ? 1 : 0);
+  const pool = cands
+    .filter((c) => c.ownerId !== r.id && !r.alreadyAssigned.has(c.id) && c.received < c.target)
+    .sort(
+      (a, b) =>
+        a.received - b.received ||
+        score(b) - score(a) ||
+        Number(a.ownerId === r.lastOwnerId) - Number(b.ownerId === r.lastOwnerId) ||
+        a.createdAt - b.createdAt
+    );
+  const out: Candidate[] = [];
+  const owners = new Set<string>();
+  for (const c of pool) {
+    if (owners.has(c.ownerId)) continue;
+    owners.add(c.ownerId);
+    out.push(c);
+    if (out.length >= count) break;
+  }
+  return out;
+}
+
+export type PartnerCand = { id: string; category: string; language: string; prefCategories: string[]; subscribers?: number | null; openCollab: boolean };
+
+/** Suggested collaboration partners: shared language and category, similar channel size, open to collaborate. */
+export function partnerScore(me: PartnerCand & { prefLanguages: string[] }, o: PartnerCand): number {
+  let s = 0;
+  if (o.openCollab) s += 2;
+  if (o.category === me.category) s += 3;
+  if (me.prefCategories.includes(o.category) || o.prefCategories.includes(me.category)) s += 1;
+  if (o.language === me.language || me.prefLanguages.includes(o.language)) s += 3;
+  if (me.subscribers && o.subscribers) {
+    const ratio = Math.max(me.subscribers, o.subscribers) / Math.max(1, Math.min(me.subscribers, o.subscribers));
+    if (ratio <= 3) s += 2;
+    else if (ratio <= 10) s += 1;
+  }
+  return s;
+}
+
+/* ---------------- Points ---------------- */
+// Points reward useful feedback only. They are never linked to views, watch time, likes, comments or subscribes on YouTube.
+
+/** Automatic quality check for a review, 0-5 points. */
+export function qualityPoints(f: { good: string; improve: string; timestamps: string; minChars: number; duplicate: boolean }): number {
+  if (f.duplicate) return 0;
+  let p = 1;
+  const both = f.good.length + f.improve.length;
+  if (both >= f.minChars * 4) p++;
+  if (both >= f.minChars * 8) p++;
+  if (/\b\d{1,2}:\d{2}\b/.test(f.timestamps + " " + f.good + " " + f.improve)) p++;
+  const words = (f.good + " " + f.improve).toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
+  if (words.length >= 30 && new Set(words).size / words.length >= 0.55) p++;
+  return Math.min(5, p);
+}
+
+/** Points from the video owner's helpfulness rating (1-5 stars). */
+export const helpfulPoints = (stars: number) => ({ 1: -1, 2: 0, 3: 1, 4: 2, 5: 3 } as Record<number, number>)[stars] ?? 0;
+
+/** Priority tier used by the queue: every 25 points is one tier, capped so newcomers still get reviews. */
+export const pointsTier = (points: number) => Math.max(0, Math.min(4, Math.floor(points / 25)));
+
+export const MIN_WATCH_SECONDS = 60;
