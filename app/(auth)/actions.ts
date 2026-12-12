@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { run, str, need } from "@/lib/action";
 import {
@@ -63,7 +64,8 @@ export async function registerAction(fd: FormData) {
     });
     await audit(user.id, "register", user.creatorId);
     if (role !== "ADMIN") await tellAdminsAboutSignup(name, ch.channelName);
-    await sendVerification(user.id, email, name);
+    // Send the email after the page has answered, so a slow email service never blocks sign-up.
+    after(() => sendVerification(user.id, email, name).catch((e) => console.error("Verification email failed", e)));
     await startSession(user.id);
     return { to: "/verify-email", msg: "Account created. Check your inbox to confirm your email." };
   });
@@ -125,7 +127,7 @@ export async function forgotPasswordAction(fd: FormData) {
     const u = await db.user.findUnique({ where: { email } });
     if (u && u.status !== "BANNED") {
       const token = await issueToken(u.id, "RESET_PASSWORD");
-      await sendEmail(email, "Reset your Creator Network password", [`Hi ${u.name},`, "Someone asked to reset your password. If it was you, use the button below within 1 hour. If not, you can ignore this email."], { label: "Choose a new password", url: `${env.appUrl}/reset-password?token=${token}` });
+      after(() => sendEmail(email, "Reset your Creator Network password", [`Hi ${u.name},`, "Someone asked to reset your password. If it was you, use the button below within 1 hour. If not, you can ignore this email."], { label: "Choose a new password", url: `${env.appUrl}/reset-password?token=${token}` }));
     }
     return features.email()
       ? "If that email has an account, a reset link is on its way."

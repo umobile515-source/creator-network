@@ -16,13 +16,17 @@ ${action ? `<p><a href="${esc(action.url)}" style="background:#ff6f59;color:#fff
     console.log(`[email not configured] To: ${to}\nSubject: ${subject}\n${text}\n`);
     return false;
   }
-  transport ??= nodemailer.createTransport({
-    host: env.smtp.host,
-    port: env.smtp.port,
-    secure: env.smtp.port === 465,
-    auth: env.smtp.user ? { user: env.smtp.user, pass: env.smtp.pass } : undefined,
-  });
   try {
+    transport ??= nodemailer.createTransport({
+      host: env.smtp.host,
+      port: env.smtp.port,
+      secure: env.smtp.port === 465,
+      auth: env.smtp.user ? { user: env.smtp.user, pass: env.smtp.pass } : undefined,
+      // Fail fast instead of hanging: hosting platforms stop slow requests, which showed people an error page.
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 15_000,
+    });
     await transport.sendMail({ from: env.smtp.from, to, subject, text, html });
     return true;
   } catch (e) {

@@ -1,4 +1,5 @@
 "use server";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { run, str, int, need } from "@/lib/action";
 import { actionUser } from "@/lib/auth";
@@ -25,7 +26,7 @@ export async function setStatusAction(fd: FormData) {
     if (status === "BANNED") await db.session.deleteMany({ where: { userId: id } });
     const msg = { APPROVED: "Your account is approved. Welcome! You can now get review assignments.", REJECTED: "Your registration was not approved.", SUSPENDED: "Your account has been suspended.", BANNED: "Your account has been banned.", PENDING: "Your account is back under review." }[status];
     await notify(id, msg + (reason && status !== "APPROVED" ? ` Reason: ${reason}` : ""));
-    if (status === "APPROVED") await sendEmail(u.email, "Your Creator Network account is approved", [`Hi ${u.name},`, msg], { label: "Open my dashboard", url: env.appUrl + "/dashboard" });
+    if (status === "APPROVED") after(() => sendEmail(u.email, "Your Creator Network account is approved", [`Hi ${u.name},`, msg], { label: "Open my dashboard", url: env.appUrl + "/dashboard" }));
     await audit(a.id, "status_" + status.toLowerCase(), id, reason || undefined);
     return `${u.name} is now ${status.toLowerCase()}.`;
   });
