@@ -1,7 +1,7 @@
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getCategories, getSettings, planOf, COLLAB_KINDS } from "@/lib/settings";
-import { partnerScore, pointsTier } from "@/lib/matching-core";
+import { matchReasons, nicheScore, partnerScore, pointsTier, sizeLabel } from "@/lib/matching-core";
 import { inviteAction } from "../actions";
 import Submit from "@/components/Submit";
 import ReportButton from "@/components/ReportButton";
@@ -14,7 +14,8 @@ type SP = { tab?: string; q?: string; cat?: string; lang?: string };
 
 export default async function Discover({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const tab = ["creators", "showcase", "suggested"].includes(sp.tab || "") ? sp.tab! : "suggested";
+  const raw = sp.tab === "suggested" ? "collab" : sp.tab || "";
+  const tab = ["foryou", "collab", "creators", "showcase"].includes(raw) ? raw : "foryou";
   const u = await requireUser();
   const [s, cats] = await Promise.all([getSettings(), getCategories()]);
   const q = (sp.q || "").trim().slice(0, 80);
@@ -44,7 +45,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
     return (
       <>
         <h1>Discover</h1>
-        <Tabs base="/discover" current={tab} tabs={[["suggested", "Suggested partners"], ["creators", "All creators"], ["showcase", "Video showcase"]]} />
+        <Tabs base="/discover" current={tab} tabs={[["foryou", "Channels for you"], ["collab", "Collab matches"], ["creators", "All creators"], ["showcase", "Video showcase"]]} />
         {filters}
         <p className="small muted">Browse videos by topic and open the ones that genuinely interest you. Nothing here is tracked or rewarded.</p>
         {vids.length ? (
@@ -74,7 +75,7 @@ export default async function Discover({ searchParams }: { searchParams: Promise
 
   const profileWhere: Prisma.ProfileWhereInput = {
     ...(cat ? { category: cat } : {}),
-    ...(tab === "suggested" ? { openCollab: true } : {}),
+    ...(tab === "collab" ? { openCollab: true } : {}),
   };
   const and: Prisma.UserWhereInput[] = [];
   if (lang) and.push({ OR: [{ language: lang }, { profile: { prefLanguages: { has: lang } } }] });
@@ -99,23 +100,33 @@ export default async function Discover({ searchParams }: { searchParams: Promise
     orderBy: { points: "desc" },
   });
   const mySubs = (await db.statSnapshot.findFirst({ where: { userId: u.id }, orderBy: { date: "desc" } }))?.subscribers;
-  const me = { id: u.id, category: u.profile!.category, language: u.language, prefCategories: u.profile!.prefCategories, prefLanguages: u.profile!.prefLanguages, subscribers: mySubs, openCollab: true };
-  const scored = people.map((x) => ({
-    x,
-    score: partnerScore(me, { id: x.id, category: x.profile!.category, language: x.language, prefCategories: x.profile!.prefCategories, subscribers: x.stats[0]?.subscribers, openCollab: x.profile!.openCollab }) + pointsTier(x.points),
-  }));
-  if (tab === "suggested") scored.sort((a, b) => b.score - a.score);
+  // Categories of the videos this member has reviewed, to learn which niches they like.
+  const reviewedRows = await db.feedback.findMany({ where: { reviewerId: u.id }, select: { video: { select: { category: true } } }, take: 200, orderBy: { createdAt: "desc" } });
+  const reviewed: Record<string, number> = {};
+  for (const r of reviewedRows) reviewed[r.video.category] = (reviewed[r.video.category] || 0) + 1;
+  const me = { id: u.id, category: u.profile!.category, language: u.language, prefCategories: u.profile!.prefCategories, prefLanguages: u.profile!.prefLanguages, subscribers: mySubs, openCollab: true, reviewed };
+  const scored = people.map((x) => {
+    const o = { id: x.id, category: x.profile!.category, language: x.language, prefCategories: x.profile!.prefCategories, prefLanguages: x.profile!.prefLanguages, subscribers: x.stats[0]?.subscribers, openCollab: x.profile!.openCollab, points: x.points };
+    return {
+      x,
+      subs: o.subscribers,
+      reasons: matchReasons(me, o),
+      score: tab === "foryou" ? nicheScore(me, o) : partnerScore(me, o) + pointsTier(x.points),
+    };
+  });
+  if (tab === "foryou" || tab === "collab") scored.sort((a, b) => b.score - a.score);
   const sentTo = new Set((await db.invite.findMany({ where: { fromId: u.id, status: "PENDING" }, select: { toId: true } })).map((i) => i.toId));
   const canInvite = u.status === "APPROVED";
   return (
     <>
       <h1>Discover</h1>
-      <Tabs base="/discover" current={tab} tabs={[["suggested", "Suggested partners"], ["creators", "All creators"], ["showcase", "Video showcase"]]} />
+      <Tabs base="/discover" current={tab} tabs={[["foryou", "Channels for you"], ["collab", "Collab matches"], ["creators", "All creators"], ["showcase", "Video showcase"]]} />
       {filters}
-      {tab === "suggested" && <p className="small muted">Creators open to collaboration, ranked by shared category and language, similar channel size and how helpful their feedback is.</p>}
+      {tab === "foryou" && <p className="small muted">Channels in your niche, picked from your category, the categories you like and review, and your languages. Visit the ones that interest you. Subscribing is always your own free choice, and nothing here is tracked or rewarded.</p>}
+      {tab === "collab" && <p className="small muted">Creators open to collaboration with a similar niche, language and channel size. Send a collab or shoutout proposal and plan a video together.</p>}
       {scored.length ? (
         <div className="grid">
-          {scored.slice(0, 90).map(({ x }) => {
+          {scored.slice(0, 90).map(({ x, subs, reasons }) => {
             const p = x.profile!;
             return (
               <div className="card" key={x.id}>
@@ -124,13 +135,15 @@ export default async function Discover({ searchParams }: { searchParams: Promise
                 <Tag>{p.category}</Tag>
                 {p.openCollab && <Tag kind="ok">open to collaborate</Tag>}
                 {x.points > 0 && <Tag>{x.points} pts</Tag>}
+                {tab !== "creators" && reasons.length > 0 && <p className="small"><b>Why:</b> {reasons.join(" · ")}</p>}
+                {tab === "collab" && <p className="small muted">{sizeLabel(subs)}</p>}
                 <p className="small">{p.description.slice(0, 160)}</p>
                 {p.collabNote && <p className="small"><b>Looking for:</b> {p.collabNote}</p>}
                 <p className="small">{x._count.videos} videos · {x._count.feedback} reviews given · {x.creatorId}</p>
-                <p className="small"><Ext href={p.channelUrl}>Visit channel</Ext></p>
                 <div className="acts">
+                  {/^https:\/\//.test(p.channelUrl) && <a className="btn sm ghost" href={p.channelUrl} target="_blank" rel="noopener noreferrer">Visit channel</a>}
                   {canInvite && p.openCollab && (sentTo.has(x.id) ? <Tag kind="wait">invitation sent</Tag> : (
-                    <Pop label="Invite" title={`Invite ${p.channelName}`} className="btn sm">
+                    <Pop label={tab === "collab" ? "Propose a collab" : "Invite"} title={`Invite ${p.channelName}`} className="btn sm">
                       <form action={inviteAction}>
                         <input type="hidden" name="to" value={x.id} />
                         <input type="hidden" name="_back" value={back} />

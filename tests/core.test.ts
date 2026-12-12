@@ -84,3 +84,15 @@ test("word count", async () => {
   assert.equal(wordCount("The hook is great, isn't it?"), 6);
   assert.equal(wordCount("आपका वीडियो बहुत अच्छा है"), 5);
 });
+
+test("niche matching ranks same niche and language first", async () => {
+  const { nicheScore, matchReasons, sizeLabel } = await import("../lib/matching-core");
+  const me = { category: "Education", language: "Urdu", prefCategories: ["Tech"], prefLanguages: [], reviewed: { Science: 2 } };
+  const same = { category: "Education", language: "Urdu", prefLanguages: [], points: 0 };
+  const liked = { category: "Science", language: "English", prefLanguages: [], points: 0 };
+  const other = { category: "Gaming", language: "French", prefLanguages: [], points: 0 };
+  assert.ok(nicheScore(me, same) > nicheScore(me, liked));
+  assert.ok(nicheScore(me, liked) > nicheScore(me, other));
+  assert.deepEqual(matchReasons({ ...me, subscribers: 900 }, { ...same, subscribers: 1200 }), ["Same niche: Education", "Speaks Urdu", "Similar channel size"]);
+  assert.equal(sizeLabel(4500), "1K–10K subscribers");
+});

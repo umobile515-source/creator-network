@@ -42,7 +42,7 @@ export const DIMENSIONS = [
 ] as const;
 export const COUNTRIES = ["Pakistan", "India", "Bangladesh", "Nepal", "Sri Lanka", "United States", "United Kingdom", "Canada", "Australia", "United Arab Emirates", "Saudi Arabia", "Qatar", "Nigeria", "Kenya", "South Africa", "Egypt", "Turkey", "Indonesia", "Malaysia", "Philippines", "Brazil", "Mexico", "Spain", "France", "Germany", "Italy", "Netherlands", "Japan", "South Korea", "Other"];
 export const REPORT_REASONS = ["Spam or self-promotion", "Asks for subscribes, likes or views", "Abusive or hateful", "Low-effort or copied feedback", "Inappropriate content", "Impersonation or fake channel", "Other"];
-export const COLLAB_KINDS = ["Video collaboration", "Feedback partner", "Guest appearance", "Shared series", "Skill swap (editing, thumbnails, music)"];
+export const COLLAB_KINDS = ["Video collaboration", "Shoutout proposal (mention each other in a video)", "Feedback partner", "Guest appearance", "Shared series", "Skill swap (editing, thumbnails, music)"];
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.setting.findUnique({ where: { key: "main" } });
