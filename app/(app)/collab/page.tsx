@@ -79,7 +79,7 @@ export default async function Collab() {
               <summary>Start a campaign</summary>
               <form action={campaignAction} style={{ marginTop: 10 }}>
                 <label>Title<input name="title" required maxLength={120} /></label>
-                <label>Description<textarea name="description" required minLength={30} maxLength={2000} /></label>
+                <label>Description<textarea name="description" required minLength={10} maxLength={2000} /></label>
                 <div className="f2">
                   <label>Category<select name="category"><Options items={cats} /></select></label>
                   <label>Places (0 = unlimited)<input name="slots" type="number" min={0} max={500} defaultValue={0} /></label>

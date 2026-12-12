@@ -5,7 +5,7 @@ export type Settings = {
   requireApproval: boolean;
   maxActive: number; // pending review assignments a creator may hold at once
   dueHours: number; // hours to finish an assignment
-  minWords: number; // minimum words for each feedback box
+  minChars: number; // minimum characters for each feedback box
   fillWhenEmpty: boolean; // when no video with credits is waiting, still hand out videos from members without credits (uses no credits)
   languages: string[];
   plans: Plan[];
@@ -21,7 +21,7 @@ export const DEFAULTS: Settings = {
   requireApproval: true,
   maxActive: 3,
   dueHours: 72,
-  minWords: 10,
+  minChars: 10,
   fillWhenEmpty: true,
   languages: ["English", "Urdu", "Hindi", "Arabic", "Bengali", "Spanish", "Portuguese", "French", "German", "Indonesian", "Turkish", "Russian", "Japanese", "Other"],
   plans: [
@@ -43,6 +43,9 @@ export const DIMENSIONS = [
 export const COUNTRIES = ["Pakistan", "India", "Bangladesh", "Nepal", "Sri Lanka", "United States", "United Kingdom", "Canada", "Australia", "United Arab Emirates", "Saudi Arabia", "Qatar", "Nigeria", "Kenya", "South Africa", "Egypt", "Turkey", "Indonesia", "Malaysia", "Philippines", "Brazil", "Mexico", "Spain", "France", "Germany", "Italy", "Netherlands", "Japan", "South Korea", "Other"];
 export const REPORT_REASONS = ["Spam or self-promotion", "Asks for subscribes, likes or views", "Abusive or hateful", "Low-effort or copied feedback", "Inappropriate content", "Impersonation or fake channel", "Other"];
 export const COLLAB_KINDS = ["Video collaboration", "Shoutout proposal (mention each other in a video)", "Feedback partner", "Guest appearance", "Shared series", "Skill swap (editing, thumbnails, music)"];
+
+/** Minimum characters for any text a member writes (messages, descriptions). */
+export const MIN_TEXT = 10;
 
 export async function getSettings(): Promise<Settings> {
   const row = await db.setting.findUnique({ where: { key: "main" } });

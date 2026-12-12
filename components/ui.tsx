@@ -91,20 +91,7 @@ export const Options = ({ items, empty }: { items: string[]; empty?: string }) =
   </>
 );
 
-/** A pop-up dialog built on <details>, so it works without JavaScript. */
-export function Pop({ label, title, children, className = "btn sm ghost" }: { label: ReactNode; title: string; children: ReactNode; className?: string }) {
-  return (
-    <details className="pop">
-      <summary className={className}>{label}</summary>
-      <div>
-        <div className="box" role="dialog" aria-label={title}>
-          <h2>{title}</h2>
-          {children}
-        </div>
-      </div>
-    </details>
-  );
-}
+export { Pop } from "./Pop";
 
 export function Tabs({ base, current, tabs }: { base: string; current: string; tabs: [string, string][] }) {
   return (

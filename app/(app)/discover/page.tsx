@@ -148,10 +148,9 @@ export default async function Discover({ searchParams }: { searchParams: Promise
                         <input type="hidden" name="to" value={x.id} />
                         <input type="hidden" name="_back" value={back} />
                         <label>Kind of collaboration<select name="kind"><Options items={COLLAB_KINDS} /></select></label>
-                        <label>Your message<textarea name="message" required minLength={20} maxLength={1000} placeholder="Introduce yourself and your idea." /></label>
+                        <label>Your message<textarea name="message" required minLength={10} maxLength={1000} placeholder="Introduce yourself and your idea." /></label>
                         <Submit>Send invitation</Submit>
                       </form>
-                      <p className="small muted">Click Invite again to close.</p>
                     </Pop>
                   ))}
                   <ReportButton type="USER" target={x.id} back={back} />

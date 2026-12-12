@@ -2,7 +2,7 @@ import { db } from "./db";
 import { str, need } from "./action";
 import { parseChannelUrl, policyProblem } from "./validate";
 import { getChannelMeta } from "./youtube";
-import { getCategories, getSettings } from "./settings";
+import { getCategories, getSettings, MIN_TEXT } from "./settings";
 
 /** Reads and checks the channel fields shared by registration, Google sign-up and profile editing. */
 export async function readChannelForm(fd: FormData, userId?: string) {
@@ -14,7 +14,7 @@ export async function readChannelForm(fd: FormData, userId?: string) {
   const category = str(fd, "category", 60);
   need(cats.includes(category), "Choose a channel category.");
   const description = str(fd, "description", 1500);
-  need(description.length >= 20, "Describe your channel in at least 20 characters.");
+  need(description.length >= MIN_TEXT, `Describe your channel in at least ${MIN_TEXT} characters.`);
   const p = policyProblem(description);
   need(!p, p!);
   const cd = str(fd, "channelCreated", 20);

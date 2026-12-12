@@ -25,7 +25,7 @@ export async function suspiciousAccounts() {
     const fb = u.feedback;
     if (fb.length >= 3) {
       const avgWords = fb.reduce((a, f) => a + wordCount(f.good) + wordCount(f.improve), 0) / fb.length;
-      if (avgWords < s.minWords * 2.5) why.push("very short feedback");
+      if (avgWords < 25) why.push("very short feedback");
       const zero = fb.filter((f) => f.qualityPoints === 0).length;
       if (zero >= 2) why.push(`${zero} reviews repeat earlier text`);
       const rated = fb.filter((f) => f.helpful != null);

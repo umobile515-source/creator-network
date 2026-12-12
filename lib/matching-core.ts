@@ -83,12 +83,12 @@ export function partnerScore(me: PartnerCand & { prefLanguages: string[] }, o: P
 /** Automatic quality check for a review, 0-5 points. */
 export const wordCount = (t: string) => (t.match(/[\p{L}\p{M}\p{N}']+/gu) || []).length;
 
-export function qualityPoints(f: { good: string; improve: string; timestamps: string; minWords: number; duplicate: boolean }): number {
+export function qualityPoints(f: { good: string; improve: string; timestamps: string; duplicate: boolean }): number {
   if (f.duplicate) return 0;
   let p = 1;
   const both = wordCount(f.good) + wordCount(f.improve);
-  if (both >= f.minWords * 4) p++;
-  if (both >= f.minWords * 8) p++;
+  if (both >= 40) p++;
+  if (both >= 80) p++;
   if (/\b\d{1,2}:\d{2}\b/.test(f.timestamps + " " + f.good + " " + f.improve)) p++;
   const words = (f.good + " " + f.improve).toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
   if (words.length >= 30 && new Set(words).size / words.length >= 0.55) p++;
