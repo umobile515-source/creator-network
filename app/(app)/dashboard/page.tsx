@@ -41,7 +41,7 @@ export default async function Dashboard() {
             {p.channelVerified && <span>✓ verified channel</span>}
           </div>
           <p style={{ marginTop: 12 }}>
-            <Link className="btn" href={pending ? "/reviews" : "/videos"}>{pending ? `Continue reviewing (${pending})` : "Submit a video"}</Link>
+            <Link className="btn" href="/reviews">{pending ? `Continue reviewing (${pending})` : "Review videos to earn credits"}</Link>
           </p>
         </div>
         <div className="ring" style={{ ["--p" as string]: comp.pct }} role="img" aria-label={`Profile ${comp.pct}% complete`}>
@@ -51,7 +51,12 @@ export default async function Dashboard() {
       {ann.map((a) => (
         <div className="banner" key={a.id}><b>{a.title}</b> <span className="small muted">{ago(a.createdAt)}</span><p style={{ margin: "4px 0 0" }}>{a.body}</p></div>
       ))}
+      <div className="banner">
+        <b>Give to get.</b> You have <b>{Math.max(0, u.reviewCredits)}</b> review credit{u.reviewCredits === 1 ? "" : "s"}. Each review you write earns 1 credit, and each credit sends one of your videos to one more reviewer.
+        {u.reviewCredits <= 0 && " Start by reviewing other creators' videos, so yours get reviewed too."}
+      </div>
       <div className="grid">
+        <Stat value={Math.max(0, u.reviewCredits)} label="Review credits (reviews your videos can receive)" hot={u.reviewCredits <= 0} />
         <Stat value={videos} label={`Videos submitted (of ${plan.videos})`} />
         <Stat value={pending} label="Pending review assignments" hot={pending > 0} />
         <Stat value={done} label="Completed reviews" />

@@ -6,6 +6,7 @@ export type Settings = {
   maxActive: number; // pending review assignments a creator may hold at once
   dueHours: number; // hours to finish an assignment
   minChars: number; // minimum characters for each feedback box
+  fillWhenEmpty: boolean; // when no video with credits is waiting, still hand out videos from members without credits (uses no credits)
   languages: string[];
   plans: Plan[];
   payment: { provider: string; currency: string; instructions: string; checkoutUrl: string };
@@ -21,6 +22,7 @@ export const DEFAULTS: Settings = {
   maxActive: 3,
   dueHours: 72,
   minChars: 80,
+  fillWhenEmpty: true,
   languages: ["English", "Urdu", "Hindi", "Arabic", "Bengali", "Spanish", "Portuguese", "French", "German", "Indonesian", "Turkish", "Russian", "Japanese", "Other"],
   plans: [
     { id: "free", name: "Community", price: 0, target: 3, videos: 3, features: "3 peer reviews per video; 3 active videos; listed in Discover" },

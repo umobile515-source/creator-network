@@ -70,6 +70,7 @@ model User {
   flagged          Boolean       @default(false) // marked suspicious by a moderator
   flagNote         String?
   onboarded        Boolean       @default(false)
+  reviewCredits    Int           @default(0) // give-to-get: +1 per quality review written, -1 each time own video is sent to a reviewer
   points           Int           @default(0) // earned for useful feedback; boosts queue priority and Discover
   plan             String        @default("free")
   planSince        DateTime?
@@ -195,6 +196,7 @@ model Assignment {
   video      Video            @relation(fields: [videoId], references: [id], onDelete: Cascade)
   status     AssignmentStatus @default(PENDING)
   dueAt      DateTime
+  creditUsed Boolean          @default(false) // true when the video owner paid one review credit for this assignment
   doneAt     DateTime?
   createdAt  DateTime         @default(now())
   feedback   Feedback?
@@ -221,6 +223,7 @@ model Feedback {
   visual       Int
   packaging    Int
   helpful      Int?       // 1-5 rating given by the video owner
+  creditEarned Boolean     @default(false) // reviewer earned one review credit for this feedback
   qualityPoints Int       @default(0) // points from the automatic quality check
   helpfulPoints Int       @default(0) // points from the owner's helpfulness rating
   watchedSecs  Int        @default(0) // seconds the embedded player was playing before submitting

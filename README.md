@@ -44,6 +44,9 @@ You need two free accounts: **Neon** (for the database) and **Vercel** (to run t
    | `DATABASE_URL` | the link you copied from Neon |
    | `ADMIN_EMAIL` | your own email address. This account becomes the Super Admin |
    | `APP_URL` | leave this for now; you will add it in step 3 |
+   | `NEXT_SERVER_ACTIONS_ENCRYPTION_KEY` | a random key (see below). Without it, anyone who has a page open while you publish an update sees "Something went wrong" when they press a button, until they reload the page |
+
+   The key must be 32 random bytes written in base64 (44 characters ending in `=`). Make one by running `openssl rand -base64 32` in a terminal, or ask Claude to make one for you. Keep it secret and never change it afterwards.
 
 5. Press **Deploy** and wait a few minutes. The database tables are created automatically.
 
@@ -165,7 +168,9 @@ Vercel runs `/api/cron/expire` once a day (set in `vercel.json`) to return overd
 
 ### How the review rotation works
 
-When a creator presses **Get new assignments**, the system:
+**Give to get.** Every review a creator writes (if it passes the quality check) earns **1 review credit**. Each time one of their own videos is sent to a reviewer, it uses 1 credit; if that reviewer skips or runs out of time, the credit comes back. New members start with 0 credits, so their first job after logging in is reviewing other creators' videos. Videos of members who have credits always go out first. So that reviewers never sit idle, the system hands out other videos only when no member with credits has one waiting; you can turn this off in Admin console → Settings for strict give-to-get. You can also give or take credits in Admin console → Creators → More.
+
+When a creator opens the Review queue (or presses **Get new assignments**), the system:
 
 1. never gives them their own videos or a video they were given before
 2. only offers videos that still need reviews (each plan sets how many reviews a video gets)

@@ -5,7 +5,7 @@ import { run, str, int, need } from "@/lib/action";
 import { actionUser } from "@/lib/auth";
 import { audit, notify, notifyMany } from "@/lib/notify";
 import { getSettings, saveSettings, getCategories, type Plan } from "@/lib/settings";
-import { expireOverdue } from "@/lib/matching";
+import { expireOverdue, releaseAssignments } from "@/lib/matching";
 import { sendEmail } from "@/lib/email";
 import { env } from "@/lib/env";
 
@@ -21,7 +21,7 @@ export async function setStatusAction(fd: FormData) {
     const reason = str(fd, "reason", 300) || null;
     const u = await db.user.update({ where: { id }, data: { status, statusReason: status === "APPROVED" ? null : reason } });
     if (status === "BANNED" || status === "SUSPENDED") {
-      await db.assignment.updateMany({ where: { reviewerId: id, status: "PENDING" }, data: { status: "CANCELLED" } });
+      await releaseAssignments({ reviewerId: id }, "CANCELLED");
     }
     if (status === "BANNED") await db.session.deleteMany({ where: { userId: id } });
     const msg = { APPROVED: "Your account is approved. Welcome! You can now get review assignments.", REJECTED: "Your registration was not approved.", SUSPENDED: "Your account has been suspended.", BANNED: "Your account has been banned.", PENDING: "Your account is back under review." }[status];
@@ -64,6 +64,19 @@ export async function verifyEmailAction(fd: FormData) {
     await db.user.update({ where: { id }, data: { emailVerified: new Date() } });
     await audit(a.id, "verify_email", id);
     return "Email marked as confirmed.";
+  });
+}
+
+export async function adjustCreditsAction(fd: FormData) {
+  await run(fd, "/admin?tab=creators", async () => {
+    const a = await admin();
+    const id = str(fd, "id", 40);
+    const delta = int(fd, "delta");
+    need(Number.isFinite(delta) && Math.abs(delta) <= 100 && delta !== 0, "Enter a number between -100 and 100.");
+    await db.user.update({ where: { id }, data: { reviewCredits: { increment: delta } } });
+    await notify(id, delta > 0 ? `The admin gave you ${delta} review credit${delta > 1 ? "s" : ""}.` : "The admin adjusted your review credits.", "/videos");
+    await audit(a.id, "credits", id, String(delta));
+    return "Review credits adjusted.";
   });
 }
 
@@ -112,7 +125,7 @@ export async function cancelAssignmentAction(fd: FormData) {
   await run(fd, "/admin?tab=assign", async () => {
     const a = await admin();
     const id = str(fd, "id", 40);
-    await db.assignment.updateMany({ where: { id, status: "PENDING" }, data: { status: "CANCELLED" } });
+    await releaseAssignments({ id }, "CANCELLED");
     await audit(a.id, "cancel_assignment", id);
     return "Assignment cancelled.";
   });
@@ -187,6 +200,7 @@ export async function settingsAction(fd: FormData) {
     });
     await saveSettings({
       requireApproval: fd.get("requireApproval") === "on",
+      fillWhenEmpty: fd.get("fillWhenEmpty") === "on",
       maxActive, dueHours, minChars, languages, plans,
       payment: { provider: str(fd, "provider", 100), currency: str(fd, "currency", 10).toUpperCase() || "USD", instructions: str(fd, "instructions", 2000), checkoutUrl: /^https:\/\//.test(str(fd, "checkoutUrl", 300)) ? str(fd, "checkoutUrl", 300) : "" },
     });

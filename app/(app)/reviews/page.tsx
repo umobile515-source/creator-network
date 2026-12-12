@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
-import { expireOverdue } from "@/lib/matching";
+import { expireOverdue, pullAssignments } from "@/lib/matching";
 import { ago, fmtDate } from "@/lib/format";
 import { pullAction, skipAction } from "../actions";
 import Submit from "@/components/Submit";
@@ -13,6 +13,8 @@ export const metadata = { title: "Review queue" };
 export default async function Reviews() {
   const u = await requireUser();
   await expireOverdue();
+  // Hand out videos straight away, so reviewing is the first thing a member can do.
+  if (u.status === "APPROVED" && !(await db.assignment.count({ where: { reviewerId: u.id, status: "PENDING" } }))) await pullAssignments(u.id);
   const [s, pending, hist] = await Promise.all([
     getSettings(),
     db.assignment.findMany({ where: { reviewerId: u.id, status: "PENDING" }, include: { video: { include: { owner: { include: { profile: true } } } } }, orderBy: { dueAt: "asc" } }),
@@ -24,6 +26,7 @@ export default async function Reviews() {
       <h1>Review queue</h1>
       <div className="sec" style={{ marginTop: 0 }}>
         <p className="muted" style={{ maxWidth: 680 }}>
+          <b>Give to get:</b> every review you write earns 1 credit, and each credit sends one of your own videos to another reviewer ({Math.max(0, u.reviewCredits)} credit{u.reviewCredits === 1 ? "" : "s"} now).
           The rotation picks videos with the fewest reviews, matches your categories and languages, and never gives you your own videos or the same video twice.
           Feedback is the only task. Liking, subscribing or watch time is never required or tracked.
         </p>
