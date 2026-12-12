@@ -7,7 +7,7 @@ import { getVideoMeta, getMyChannel } from "@/lib/youtube";
 import { refreshAccess, GOOGLE_YT } from "@/lib/google";
 import { getCategories, getSettings, planOf, FEEDBACK_TYPES, REPORT_REASONS, COLLAB_KINDS, COUNTRIES } from "@/lib/settings";
 import { pullAssignments, releaseAssignments } from "@/lib/matching";
-import { qualityPoints, helpfulPoints, MIN_WATCH_SECONDS } from "@/lib/matching-core";
+import { qualityPoints, helpfulPoints, wordCount, MIN_WATCH_SECONDS } from "@/lib/matching-core";
 import { notify, notifyMany, audit } from "@/lib/notify";
 import { readChannelForm } from "@/lib/profile";
 import { env, features } from "@/lib/env";
@@ -72,12 +72,11 @@ export async function removeVideoAction(fd: FormData) {
 
 /* ---------------- Reviews ---------------- */
 
-export async function pullAction(fd: FormData) {
-  await run(fd, "/reviews", async () => {
-    const u = await actionUser({ approved: true });
-    const n = await pullAssignments(u.id);
-    return n ? `You received ${n} new assignment${n > 1 ? "s" : ""}.` : "No videos need reviews right now, or you already hold the maximum. Check back later.";
-  });
+/** Tops up the queue and returns the next open assignment, so the next video opens on its own. */
+async function nextReviewPath(userId: string) {
+  await pullAssignments(userId);
+  const next = await db.assignment.findFirst({ where: { reviewerId: userId, status: "PENDING", video: { removed: false, hidden: false } }, orderBy: { dueAt: "asc" }, select: { id: true } });
+  return next ? `/reviews/${next.id}` : "/reviews";
 }
 
 export async function skipAction(fd: FormData) {
@@ -86,6 +85,7 @@ export async function skipAction(fd: FormData) {
     const a = await db.assignment.findFirst({ where: { id: str(fd, "id", 40), reviewerId: u.id, status: "PENDING" } });
     need(a, "Assignment not found.");
     await releaseAssignments({ id: a.id }, "SKIPPED");
+    if (fd.get("next")) return { to: await nextReviewPath(u.id), msg: "Skipped. Here is the next video." };
     return "Assignment skipped. It goes back to the rotation for someone else.";
   });
 }
@@ -103,8 +103,8 @@ export async function feedbackAction(fd: FormData) {
     const good = str(fd, "good", 3000);
     const improve = str(fd, "improve", 3000);
     const timestamps = str(fd, "timestamps", 1000);
-    need(good.length >= s.minChars, `Write at least ${s.minChars} characters about what works.`);
-    need(improve.length >= s.minChars, `Write at least ${s.minChars} characters about what to improve.`);
+    need(wordCount(good) >= s.minWords, `Write at least ${s.minWords} words about what works.`);
+    need(wordCount(improve) >= s.minWords, `Write at least ${s.minWords} words about what to improve.`);
     need(good.toLowerCase() !== improve.toLowerCase(), "Write different text in each box.");
     clean(good, improve, timestamps);
     need(fd.get("honest") === "on", "Please confirm the feedback is your own honest opinion.");
@@ -117,7 +117,7 @@ export async function feedbackAction(fd: FormData) {
     const recent = await db.feedback.findMany({ where: { reviewerId: u.id }, select: { good: true, improve: true }, orderBy: { createdAt: "desc" }, take: 20 });
     const norm = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
     const duplicate = recent.some((f) => norm(f.good) === norm(good) || norm(f.improve) === norm(improve));
-    const qp = qualityPoints({ good, improve, timestamps, minChars: s.minChars, duplicate });
+    const qp = qualityPoints({ good, improve, timestamps, minWords: s.minWords, duplicate });
     await db.$transaction([
       db.feedback.create({ data: { assignmentId: a.id, videoId: a.videoId, reviewerId: u.id, good, improve, timestamps, hook: r.hook, value: r.value, audio: r.audio, visual: r.visual, packaging: r.packaging, qualityPoints: qp, watchedSecs, creditEarned: qp > 0 } }),
       db.assignment.update({ where: { id: a.id }, data: { status: "DONE", doneAt: new Date() } }),
@@ -125,7 +125,7 @@ export async function feedbackAction(fd: FormData) {
       db.user.update({ where: { id: u.id }, data: { points: { increment: qp }, reviewCredits: { increment: qp > 0 ? 1 : 0 } } }),
     ]);
     await notify(a.video.ownerId, `New feedback on “${a.video.title}”`, "/feedback");
-    return { to: "/reviews", msg: qp ? `Thank you! You earned 1 review credit (one more reviewer for your videos) and ${qp} point${qp > 1 ? "s" : ""}.` : "Your feedback was sent, but it looks very similar to earlier feedback, so it earned no credit or points." };
+    return { to: await nextReviewPath(u.id), msg: qp ? `Thank you! You earned 1 review credit (one more reviewer for your videos) and ${qp} point${qp > 1 ? "s" : ""}.` : "Your feedback was sent, but it looks very similar to earlier feedback, so it earned no credit or points." };
   });
 }
 

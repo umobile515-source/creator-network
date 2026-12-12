@@ -317,7 +317,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<SP
           <div className="f2">
             <label>Active assignments per creator<input type="number" name="maxActive" min={1} max={20} defaultValue={s.maxActive} /></label>
             <label>Hours to finish an assignment<input type="number" name="dueHours" min={12} max={720} defaultValue={s.dueHours} /></label>
-            <label>Minimum characters per feedback box<input type="number" name="minChars" min={20} max={1000} defaultValue={s.minChars} /></label>
+            <label>Minimum words per feedback box<input type="number" name="minWords" min={1} max={200} defaultValue={s.minWords} /></label>
           </div>
           <label>Languages (comma separated)<input name="languages" defaultValue={s.languages.join(", ")} /></label>
         </fieldset>

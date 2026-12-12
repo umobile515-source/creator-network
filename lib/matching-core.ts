@@ -81,14 +81,16 @@ export function partnerScore(me: PartnerCand & { prefLanguages: string[] }, o: P
 // Points reward useful feedback only. They are never linked to views, watch time, likes, comments or subscribes on YouTube.
 
 /** Automatic quality check for a review, 0-5 points. */
-export function qualityPoints(f: { good: string; improve: string; timestamps: string; minChars: number; duplicate: boolean }): number {
+export const wordCount = (t: string) => (t.match(/[\p{L}\p{M}\p{N}']+/gu) || []).length;
+
+export function qualityPoints(f: { good: string; improve: string; timestamps: string; minWords: number; duplicate: boolean }): number {
   if (f.duplicate) return 0;
   let p = 1;
-  const both = f.good.length + f.improve.length;
-  if (both >= f.minChars * 4) p++;
-  if (both >= f.minChars * 8) p++;
+  const both = wordCount(f.good) + wordCount(f.improve);
+  if (both >= f.minWords * 4) p++;
+  if (both >= f.minWords * 8) p++;
   if (/\b\d{1,2}:\d{2}\b/.test(f.timestamps + " " + f.good + " " + f.improve)) p++;
-  const words = (f.good + " " + f.improve).toLowerCase().match(/[\p{L}\p{N}']+/gu) || [];
+  const words = (f.good + " " + f.improve).toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) || [];
   if (words.length >= 30 && new Set(words).size / words.length >= 0.55) p++;
   return Math.min(5, p);
 }

@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { getSettings, DIMENSIONS } from "@/lib/settings";
 import { ago } from "@/lib/format";
-import { feedbackAction } from "../../actions";
+import { feedbackAction, skipAction } from "../../actions";
 import Submit from "@/components/Submit";
 import { Ext, Tag } from "@/components/ui";
 import ReviewPlayer from "@/components/ReviewPlayer";
@@ -48,12 +48,17 @@ export default async function WriteFeedback({ params }: { params: Promise<{ id: 
             </div>
           </div>
         ))}
-        <label>What works well<textarea name="good" required minLength={s.minChars} maxLength={3000} placeholder="Be specific: which moments, choices or skills stood out?" /><small>At least {s.minChars} characters.</small></label>
-        <label>What could be improved<textarea name="improve" required minLength={s.minChars} maxLength={3000} placeholder={`Focus on “${v.feedbackType}” if you can. Kind, clear and practical.`} /><small>At least {s.minChars} characters.</small></label>
+        <label>What works well<textarea name="good" required maxLength={3000} placeholder="Be specific: which moments, choices or skills stood out?" /><small>At least {s.minWords} words.</small></label>
+        <label>What could be improved<textarea name="improve" required maxLength={3000} placeholder={`Focus on “${v.feedbackType}” if you can. Kind, clear and practical.`} /><small>At least {s.minWords} words.</small></label>
         <label>Timestamps (optional)<input name="timestamps" maxLength={1000} placeholder="e.g. 0:45 audio dips, 2:10 great transition" /></label>
         <label className="chk"><input type="checkbox" name="honest" required /><span>This is my own honest opinion. I did not copy it or use a template.</span></label>
         <Submit>Send feedback</Submit>
         </ReviewPlayer>
+      </form>
+      <form action={skipAction} style={{ marginTop: 12 }}>
+        <input type="hidden" name="id" value={a.id} />
+        <input type="hidden" name="next" value="1" />
+        <Submit className="ghost sm">Skip this video and show the next one</Submit>
       </form>
     </>
   );

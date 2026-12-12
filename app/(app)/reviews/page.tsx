@@ -4,7 +4,7 @@ import { db } from "@/lib/db";
 import { getSettings } from "@/lib/settings";
 import { expireOverdue, pullAssignments } from "@/lib/matching";
 import { ago, fmtDate } from "@/lib/format";
-import { pullAction, skipAction } from "../actions";
+import { skipAction } from "../actions";
 import Submit from "@/components/Submit";
 import { Empty, Ext, StatusTag, Tag, Thumb } from "@/components/ui";
 
@@ -13,8 +13,8 @@ export const metadata = { title: "Review queue" };
 export default async function Reviews() {
   const u = await requireUser();
   await expireOverdue();
-  // Hand out videos straight away, so reviewing is the first thing a member can do.
-  if (u.status === "APPROVED" && !(await db.assignment.count({ where: { reviewerId: u.id, status: "PENDING" } }))) await pullAssignments(u.id);
+  // The queue fills itself: every visit tops it up to the active limit, so nobody has to ask for videos.
+  if (u.status === "APPROVED") await pullAssignments(u.id);
   const [s, pending, hist] = await Promise.all([
     getSettings(),
     db.assignment.findMany({ where: { reviewerId: u.id, status: "PENDING" }, include: { video: { include: { owner: { include: { profile: true } } } } }, orderBy: { dueAt: "asc" } }),
@@ -28,11 +28,8 @@ export default async function Reviews() {
         <p className="muted" style={{ maxWidth: 680 }}>
           <b>Give to get:</b> every review you write earns 1 credit, and each credit sends one of your own videos to another reviewer ({Math.max(0, u.reviewCredits)} credit{u.reviewCredits === 1 ? "" : "s"} now).
           The rotation picks videos with the fewest reviews, matches your categories and languages, and never gives you your own videos or the same video twice.
-          Feedback is the only task. Liking, subscribing or watch time is never required or tracked.
+          New videos appear here automatically. Feedback is the only task. Liking, subscribing or watch time is never required or tracked.
         </p>
-        <form action={pullAction}>
-          <Submit className="" >{`Get new assignments`}</Submit>
-        </form>
       </div>
       {!can && <div className="banner">Assignments start after your account is approved.</div>}
       {pending.length ? (
@@ -68,7 +65,7 @@ export default async function Reviews() {
           })}
         </div>
       ) : (
-        <Empty>{can ? `No pending assignments. Press “Get new assignments” to receive up to ${s.maxActive}.` : "Nothing to review yet."}</Empty>
+        <Empty>{can ? "No videos are waiting for review right now. New ones appear here automatically, so check back soon." : "Nothing to review yet."}</Empty>
       )}
       <div className="sec"><h2>History</h2></div>
       {hist.length ? (

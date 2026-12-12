@@ -5,7 +5,7 @@ export type Settings = {
   requireApproval: boolean;
   maxActive: number; // pending review assignments a creator may hold at once
   dueHours: number; // hours to finish an assignment
-  minChars: number; // minimum characters for each feedback box
+  minWords: number; // minimum words for each feedback box
   fillWhenEmpty: boolean; // when no video with credits is waiting, still hand out videos from members without credits (uses no credits)
   languages: string[];
   plans: Plan[];
@@ -21,7 +21,7 @@ export const DEFAULTS: Settings = {
   requireApproval: true,
   maxActive: 3,
   dueHours: 72,
-  minChars: 80,
+  minWords: 10,
   fillWhenEmpty: true,
   languages: ["English", "Urdu", "Hindi", "Arabic", "Bengali", "Spanish", "Portuguese", "French", "German", "Indonesian", "Turkish", "Russian", "Japanese", "Other"],
   plans: [
