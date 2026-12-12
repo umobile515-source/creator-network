@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { run, str, need } from "@/lib/action";
 import { actionUser } from "@/lib/auth";
 import { audit, notify, notifyMany } from "@/lib/notify";
+import { releaseAssignments } from "@/lib/matching";
 
 const staff = () => actionUser({ roles: ["ADMIN", "MODERATOR"] });
 
@@ -16,7 +17,7 @@ export async function hideAction(fd: FormData) {
     const reason = str(fd, "reason", 200) || "Breaks community rules";
     if (type === "VIDEO") {
       const v = await db.video.update({ where: { id }, data: { hidden: hide, hiddenReason: hide ? reason : null } });
-      if (hide) await db.assignment.updateMany({ where: { videoId: id, status: "PENDING" }, data: { status: "CANCELLED" } });
+      if (hide) await releaseAssignments({ videoId: id }, "CANCELLED");
       await notify(v.ownerId, hide ? `A moderator hid your video “${v.title}”: ${reason}` : `Your video “${v.title}” is visible again.`, "/videos");
     } else if (type === "FEEDBACK") {
       const f = await db.feedback.findUniqueOrThrow({ where: { id } });
@@ -24,7 +25,7 @@ export async function hideAction(fd: FormData) {
         const pts = f.qualityPoints + f.helpfulPoints;
         await db.$transaction([
           db.feedback.update({ where: { id }, data: { hidden: hide, hiddenReason: hide ? reason : null } }),
-          db.user.update({ where: { id: f.reviewerId }, data: { points: { increment: hide ? -pts : pts } } }),
+          db.user.update({ where: { id: f.reviewerId }, data: { points: { increment: hide ? -pts : pts }, reviewCredits: { increment: f.creditEarned ? (hide ? -1 : 1) : 0 } } }),
         ]);
         await notify(f.reviewerId, hide ? `A moderator hid one of your reviews: ${reason}` : "One of your reviews is visible again.", "/reviews");
       }

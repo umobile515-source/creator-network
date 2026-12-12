@@ -67,3 +67,14 @@ test("partner score prefers same language and category", () => {
   const bad = partnerScore(me, { id: "b", category: "Music", language: "French", prefCategories: [], subscribers: 900000, openCollab: false });
   assert.ok(good > bad);
 });
+
+test("give-to-get: owners with credits go first, others only as backup", () => {
+  const c = [
+    base({ id: "nocredit", ownerId: "x", ownerCredits: 0, received: 0 }),
+    base({ id: "credit", ownerId: "y", ownerCredits: 2, received: 1 }),
+  ];
+  const strict = pickVideos(c, reviewer, 2, false);
+  assert.deepEqual(strict.map((x) => [x.id, x.usesCredit]), [["credit", true]]);
+  const fill = pickVideos(c, reviewer, 2, true);
+  assert.deepEqual(fill.map((x) => [x.id, x.usesCredit]), [["credit", true], ["nocredit", false]]);
+});

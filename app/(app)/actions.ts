@@ -6,7 +6,7 @@ import { parseVideoUrl, policyProblem } from "@/lib/validate";
 import { getVideoMeta, getMyChannel } from "@/lib/youtube";
 import { refreshAccess, GOOGLE_YT } from "@/lib/google";
 import { getCategories, getSettings, planOf, FEEDBACK_TYPES, REPORT_REASONS, COLLAB_KINDS, COUNTRIES } from "@/lib/settings";
-import { pullAssignments } from "@/lib/matching";
+import { pullAssignments, releaseAssignments } from "@/lib/matching";
 import { qualityPoints, helpfulPoints, MIN_WATCH_SECONDS } from "@/lib/matching-core";
 import { notify, notifyMany, audit } from "@/lib/notify";
 import { readChannelForm } from "@/lib/profile";
@@ -64,10 +64,8 @@ export async function removeVideoAction(fd: FormData) {
     const id = str(fd, "id", 40);
     const v = await db.video.findFirst({ where: { id, ownerId: u.id } });
     need(v, "Video not found.");
-    await db.$transaction([
-      db.video.update({ where: { id }, data: { removed: true } }),
-      db.assignment.updateMany({ where: { videoId: id, status: "PENDING" }, data: { status: "CANCELLED" } }),
-    ]);
+    await db.video.update({ where: { id }, data: { removed: true } });
+    await releaseAssignments({ videoId: id }, "CANCELLED");
     return "Video removed from the rotation.";
   });
 }
@@ -87,7 +85,7 @@ export async function skipAction(fd: FormData) {
     const u = await actionUser();
     const a = await db.assignment.findFirst({ where: { id: str(fd, "id", 40), reviewerId: u.id, status: "PENDING" } });
     need(a, "Assignment not found.");
-    await db.assignment.update({ where: { id: a.id }, data: { status: "SKIPPED" } });
+    await releaseAssignments({ id: a.id }, "SKIPPED");
     return "Assignment skipped. It goes back to the rotation for someone else.";
   });
 }
@@ -121,12 +119,13 @@ export async function feedbackAction(fd: FormData) {
     const duplicate = recent.some((f) => norm(f.good) === norm(good) || norm(f.improve) === norm(improve));
     const qp = qualityPoints({ good, improve, timestamps, minChars: s.minChars, duplicate });
     await db.$transaction([
-      db.feedback.create({ data: { assignmentId: a.id, videoId: a.videoId, reviewerId: u.id, good, improve, timestamps, hook: r.hook, value: r.value, audio: r.audio, visual: r.visual, packaging: r.packaging, qualityPoints: qp, watchedSecs } }),
+      db.feedback.create({ data: { assignmentId: a.id, videoId: a.videoId, reviewerId: u.id, good, improve, timestamps, hook: r.hook, value: r.value, audio: r.audio, visual: r.visual, packaging: r.packaging, qualityPoints: qp, watchedSecs, creditEarned: qp > 0 } }),
       db.assignment.update({ where: { id: a.id }, data: { status: "DONE", doneAt: new Date() } }),
-      db.user.update({ where: { id: u.id }, data: { points: { increment: qp } } }),
+      // Give-to-get: every review that passes the quality check earns one review credit for the reviewer's own videos.
+      db.user.update({ where: { id: u.id }, data: { points: { increment: qp }, reviewCredits: { increment: qp > 0 ? 1 : 0 } } }),
     ]);
     await notify(a.video.ownerId, `New feedback on “${a.video.title}”`, "/feedback");
-    return { to: "/reviews", msg: qp ? `Thank you! Your feedback was sent and earned ${qp} point${qp > 1 ? "s" : ""}.` : "Your feedback was sent, but it looks very similar to earlier feedback, so it earned no points." };
+    return { to: "/reviews", msg: qp ? `Thank you! You earned 1 review credit (one more reviewer for your videos) and ${qp} point${qp > 1 ? "s" : ""}.` : "Your feedback was sent, but it looks very similar to earlier feedback, so it earned no credit or points." };
   });
 }
 

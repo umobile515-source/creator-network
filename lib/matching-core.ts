@@ -7,6 +7,7 @@ export type Candidate = {
   language: string;
   received: number; // pending + done reviews so far
   ownerPoints?: number; // owner's community points; higher tiers get a priority boost
+  ownerCredits?: number; // owner's review credits (give-to-get)
   target: number; // reviews the owner's plan allows per video
   createdAt: number;
 };
@@ -22,12 +23,13 @@ export type Reviewer = {
 
 /**
  * Rotating review assignment.
- * Rules: never your own video, never the same video twice, only videos still below their plan's review target,
+ * Give-to-get first: only videos whose owners have review credits (earned by reviewing others), unless
+ * nothing else is waiting. Then: never your own video, never the same video twice, only videos still below their plan's review target,
  * at most one video per creator per batch, fewest reviews first, then best category/language match,
  * then the owner's points tier (creators who give useful feedback get reviewed sooner),
  * avoid the creator you reviewed last, then oldest first.
  */
-export function pickVideos(cands: Candidate[], r: Reviewer, count: number): Candidate[] {
+export function pickVideos(cands: Candidate[], r: Reviewer, count: number, fillWhenEmpty = true): (Candidate & { usesCredit: boolean })[] {
   if (count <= 0) return [];
   const langs = new Set([r.language, ...r.prefLanguages].filter(Boolean));
   const cats = new Set([r.category, ...r.prefCategories].filter(Boolean));
@@ -41,14 +43,20 @@ export function pickVideos(cands: Candidate[], r: Reviewer, count: number): Cand
         Number(a.ownerId === r.lastOwnerId) - Number(b.ownerId === r.lastOwnerId) ||
         a.createdAt - b.createdAt
     );
-  const out: Candidate[] = [];
+  const out: (Candidate & { usesCredit: boolean })[] = [];
   const owners = new Set<string>();
-  for (const c of pool) {
-    if (owners.has(c.ownerId)) continue;
-    owners.add(c.ownerId);
-    out.push(c);
-    if (out.length >= count) break;
-  }
+  const take = (list: Candidate[], usesCredit: boolean) => {
+    for (const c of list) {
+      if (out.length >= count) return;
+      if (owners.has(c.ownerId)) continue;
+      owners.add(c.ownerId);
+      out.push({ ...c, usesCredit });
+    }
+  };
+  // Give-to-get: videos whose owners earned review credits always go first.
+  take(pool.filter((c) => (c.ownerCredits ?? 1) > 0), true);
+  // So nobody sits idle, fall back to other videos only when no credited video is waiting. These use no credits.
+  if (fillWhenEmpty) take(pool.filter((c) => (c.ownerCredits ?? 1) <= 0), false);
   return out;
 }
 

@@ -19,8 +19,9 @@ export default async function Onboarding() {
       <h2>How Creator Network works</h2>
       <ol className="steps">
         <li><div><b>Complete your profile.</b> Add the categories and languages you like to review, and say if you are open to collaboration.</div></li>
+        <li><div><b>Review other creators first.</b> Press “Get new assignments” on the Review queue. You get up to {s.maxActive} videos at a time and have {s.dueHours} hours for each. Write honest feedback on what works and what to improve.</div></li>
+        <li><div><b>Earn review credits.</b> Every good review you write earns 1 credit. Each credit sends one of your own videos to one more reviewer. The more you give, the more you get.</div></li>
         <li><div><b>Submit your videos.</b> Paste a YouTube link and say what kind of feedback you want.</div></li>
-        <li><div><b>Review other creators.</b> Press “Get new assignments”. You get up to {s.maxActive} videos at a time and have {s.dueHours} hours for each. Write honest feedback on what works and what to improve.</div></li>
         <li><div><b>Read your feedback.</b> Other creators review your videos in rotation. Rate how helpful each review was.</div></li>
         <li><div><b>Collaborate.</b> Find partners in Discover, send invitations and join campaigns.</div></li>
       </ol>

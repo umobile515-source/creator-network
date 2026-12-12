@@ -4,7 +4,7 @@ import { getCategories, getSettings, planOf } from "@/lib/settings";
 import { features } from "@/lib/env";
 import { ago, fmtDate, perWeek } from "@/lib/format";
 import {
-  adjustPointsAction, announcementAction, bulkApproveAction, cancelAssignmentAction, categoryAction, closeEscalationAction,
+  adjustCreditsAction, adjustPointsAction, announcementAction, bulkApproveAction, cancelAssignmentAction, categoryAction, closeEscalationAction,
   expireNowAction, setPlanAction, setRoleAction, setStatusAction, settingsAction, verifyEmailAction,
 } from "./actions";
 import ReportsList from "@/components/ReportsList";
@@ -106,7 +106,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<SP
                   <br />
                   <span className="small muted">{x.name} · {x.email} · {x.creatorId} · {x.country} · {x.language} · joined {fmtDate(x.createdAt)}</span>
                   <br />
-                  <span className="small">{x.profile?.category} · {x._count.videos} videos · {x._count.feedback} reviews · {x.points} pts · {planOf(s, x.plan).name}{x.profile ? <> · <Ext href={x.profile.channelUrl}>channel</Ext></> : null}{x.profile?.channelVerified ? " · verified" : ""}</span>
+                  <span className="small">{x.profile?.category} · {x._count.videos} videos · {x._count.feedback} reviews · {x.reviewCredits} credits · {x.points} pts · {planOf(s, x.plan).name}{x.profile ? <> · <Ext href={x.profile.channelUrl}>channel</Ext></> : null}{x.profile?.channelVerified ? " · verified" : ""}</span>
                   {x.flagNote && <p className="small">Moderator note: {x.flagNote}</p>}
                   {x.statusReason && <p className="small muted">Reason: {x.statusReason}</p>}
                 </div>
@@ -142,6 +142,11 @@ export default async function Admin({ searchParams }: { searchParams: Promise<SP
                         <input name="delta" type="number" placeholder="+/- points" style={{ maxWidth: 140 }} />
                         <Submit className="sm ghost">Adjust points</Submit>
                       </form>
+                      <form action={adjustCreditsAction} className="acts" style={{ marginTop: 10 }}>
+                        <input type="hidden" name="id" value={x.id} />
+                        <input name="delta" type="number" placeholder="+/- credits" style={{ maxWidth: 140 }} />
+                        <Submit className="sm ghost">Adjust review credits</Submit>
+                      </form>
                       {!x.emailVerified && (
                         <form action={verifyEmailAction} style={{ marginTop: 10 }}><input type="hidden" name="id" value={x.id} /><Submit className="sm ghost">Mark email as confirmed</Submit></form>
                       )}
@@ -176,7 +181,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<SP
           <form action={expireNowAction}><Submit className="sm">Return overdue assignments to rotation</Submit></form>
           <a className="btn sm ghost" href="/api/export?type=assignments">Export assignments (CSV)</a>
         </div>
-        <p className="small muted">Rules: {s.maxActive} active per creator, {s.dueHours} hours to finish, never own videos, fewest reviews first, then language, points tier and category match. Change these in Settings.</p>
+        <p className="small muted">Rules: give-to-get first (videos of members with review credits go out first; each review written earns 1 credit, each assignment of your video spends 1, unreviewed ones are refunded), {s.maxActive} active per creator, {s.dueHours} hours to finish, never own videos, fewest reviews first, then language, points tier and category match. Change these in Settings.</p>
         {list.length ? (
           <div className="scroll">
             <table className="stack">
@@ -308,6 +313,7 @@ export default async function Admin({ searchParams }: { searchParams: Promise<SP
         <fieldset>
           <legend>Accounts and reviews</legend>
           <label className="chk"><input type="checkbox" name="requireApproval" defaultChecked={s.requireApproval} /><span>New creators need admin approval before they can review and collaborate</span></label>
+          <label className="chk"><input type="checkbox" name="fillWhenEmpty" defaultChecked={s.fillWhenEmpty} /><span>Give-to-get backup: when no member with review credits has a video waiting, still give reviewers other videos (this uses no credits). Turn off for strict give-to-get.</span></label>
           <div className="f2">
             <label>Active assignments per creator<input type="number" name="maxActive" min={1} max={20} defaultValue={s.maxActive} /></label>
             <label>Hours to finish an assignment<input type="number" name="dueHours" min={12} max={720} defaultValue={s.dueHours} /></label>

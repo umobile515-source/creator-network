@@ -43,6 +43,6 @@ export async function finishOnboardingAction(fd: FormData) {
   await run(fd, "/onboarding", async () => {
     const u = await actionUser();
     await db.user.update({ where: { id: u.id }, data: { onboarded: true } });
-    return { to: "/dashboard", msg: "Welcome to Creator Network!" };
+    return u.status === "APPROVED" ? { to: "/reviews", msg: "Welcome! Start by reviewing these videos to earn credits for your own." } : { to: "/dashboard", msg: "Welcome to Creator Network!" };
   });
 }

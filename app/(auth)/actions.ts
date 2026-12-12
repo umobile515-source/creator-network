@@ -83,7 +83,9 @@ export async function loginAction(fd: FormData) {
     if (env.adminEmail && u.email === env.adminEmail && u.role !== "ADMIN")
       await db.user.update({ where: { id: u.id }, data: { role: "ADMIN", status: "APPROVED" } });
     await startSession(u.id);
-    return { to: "/dashboard", msg: "Welcome back, " + u.name.split(" ")[0] + "." };
+    // Give-to-get: members without credits start by reviewing other creators' videos.
+    const start = u.status === "APPROVED" && u.onboarded && u.reviewCredits <= 0 ? "/reviews" : "/dashboard";
+    return { to: start, msg: "Welcome back, " + u.name.split(" ")[0] + "." + (start === "/reviews" ? " Review these videos to earn credits for your own." : "") };
   });
 }
 

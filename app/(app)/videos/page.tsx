@@ -24,6 +24,13 @@ export default async function Videos() {
   return (
     <>
       <h1>My videos</h1>
+      <div className={"banner" + (u.reviewCredits <= 0 ? " bad" : "")}>
+        You have <b>{Math.max(0, u.reviewCredits)}</b> review credit{u.reviewCredits === 1 ? "" : "s"}.{" "}
+        {u.reviewCredits > 0
+          ? `Your videos can be sent to ${u.reviewCredits} more reviewer${u.reviewCredits === 1 ? "" : "s"}.`
+          : "Your videos wait in line until you earn credits."}{" "}
+        Every review you write for another creator earns 1 credit. <a href="/reviews">Review videos now</a>
+      </div>
       <div className="g2">
         <div className="card">
           <h2>Submit a video</h2>
@@ -46,7 +53,8 @@ export default async function Videos() {
         </div>
         <div className="card">
           <h2>How reviews work</h2>
-          <p className="small">Each video gets up to <b>{plan.target}</b> peer reviews on your plan. Videos with the fewest reviews are offered first to creators who share your category and language.</p>
+          <p className="small"><b>Give to get:</b> each review you write earns 1 credit. Each time one of your videos is sent to a reviewer, it uses 1 credit. If that reviewer skips or runs out of time, you get the credit back.</p>
+          <p className="small">Each video can get up to <b>{plan.target}</b> peer reviews on your plan. Videos with the fewest reviews are offered first to creators who share your category and language.</p>
           <p className="small">Reviewers are asked for honest, written feedback. They are never asked to like, subscribe or watch for a set time, and that is never tracked.</p>
           <p className="small muted">{videos.length} of {plan.videos} active videos used.</p>
         </div>

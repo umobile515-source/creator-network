@@ -168,7 +168,9 @@ Vercel runs `/api/cron/expire` once a day (set in `vercel.json`) to return overd
 
 ### How the review rotation works
 
-When a creator presses **Get new assignments**, the system:
+**Give to get.** Every review a creator writes (if it passes the quality check) earns **1 review credit**. Each time one of their own videos is sent to a reviewer, it uses 1 credit; if that reviewer skips or runs out of time, the credit comes back. New members start with 0 credits, so their first job after logging in is reviewing other creators' videos. Videos of members who have credits always go out first. So that reviewers never sit idle, the system hands out other videos only when no member with credits has one waiting; you can turn this off in Admin console → Settings for strict give-to-get. You can also give or take credits in Admin console → Creators → More.
+
+When a creator opens the Review queue (or presses **Get new assignments**), the system:
 
 1. never gives them their own videos or a video they were given before
 2. only offers videos that still need reviews (each plan sets how many reviews a video gets)
